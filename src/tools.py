@@ -54,6 +54,9 @@ def _safe_eval(node: ast.AST) -> int | float:
 
 
 def calculate(expression: str) -> ToolResult:
+    # 字符白名单 只允许数字、+ - * / ( )、小数点、空白
+    if not re.fullmatch(r"[0-9+\-*/().\s]+", expression):
+        return {"ok": False, "error": "表达式只允许数字和 + - * / ( )"}
     try:
         tree = ast.parse(expression, mode="eval")
         value = _safe_eval(tree)
@@ -99,21 +102,21 @@ def fetch_page_text(url: str) -> ToolResult:
     except Exception as e:
         return {"ok": False, "error": str(e)}
 
-# 工具 4：统计单词数。Agent 常需要"这个段落有多少个单词"才能做下一步判断。
+# 工具 4：统计文本。Agent 常需要"这个段落有多少字"才能做下一步判断。
 def count_words(text: str) -> ToolResult:
-    # 返回总字符数（不计空格）
-    totalCount = len(re.sub(r"\s+", "", text))
-    # 统计中文字符数
-    wordCount = len(re.findall(r'[\u4e00-\u9fff]', text))
-    # 统计英文单词数
-    englishCount = len(re.findall(r"[A-Za-z]+", text))
+    # 总字符数（不计空白）
+    total_char_count = len(re.sub(r"\s+", "", text))
+    # 中文字符数
+    chinese_char_count = len(re.findall(r"[\u4e00-\u9fff]", text))
+    # 英文单词数
+    english_word_count = len(re.findall(r"[A-Za-z]+", text))
     return {
-        "ok": True, 
+        "ok": True,
         "output": {
-            "wordCount": wordCount,
-            "englishCount": englishCount,
-            "totalCount": totalCount,
-        }
+            "chinese_char_count": chinese_char_count,
+            "english_word_count": english_word_count,
+            "total_char_count": total_char_count,
+        },
     }
 
 
