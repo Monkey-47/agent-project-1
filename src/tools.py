@@ -1,4 +1,6 @@
+import ast
 import math
+import operator
 import re
 from datetime import datetime
 from typing import TypedDict
@@ -19,15 +21,47 @@ class ToolResultErr(TypedDict):
 ToolResult = ToolResultOk | ToolResultErr
 
 
-# 工具 1：计算。只允许数字和 +-*/()，避免直接 eval 任意代码。
+# 工具 1：计算。用 AST 白名单求值，只允许数字和 + - * / ( )，彻底杜绝任意代码执行。
+_ALLOWED_OPS = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.USub: operator.neg,  # 一元负号，例如 -3
+    ast.UAdd: operator.pos,
+}
+
+
+def _safe_eval(node: ast.AST) -> int | float:
+    """递归求值一个 AST 节点，只接受数字、二元四则运算和括号分组。"""
+    if isinstance(node, ast.Expression):
+        return _safe_eval(node.body)
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+        return node.value
+    if isinstance(node, ast.BinOp):
+        op = _ALLOWED_OPS.get(type(node.op))
+        if op is None:
+            raise ValueError(f"不支持的运算符：{type(node.op).__name__}")
+        left = _safe_eval(node.left)
+        right = _safe_eval(node.right)
+        return op(left, right)
+    if isinstance(node, ast.UnaryOp):
+        op = _ALLOWED_OPS.get(type(node.op))
+        if op is None:
+            raise ValueError(f"不支持的运算符：{type(node.op).__name__}")
+        return op(_safe_eval(node.operand))
+    raise ValueError(f"不支持的语法：{type(node).__name__}")
+
+
 def calculate(expression: str) -> ToolResult:
-    if not re.fullmatch(r"[0-9+\-*/().\s]+", expression):
-        return {"ok": False, "error": "表达式只允许数字和 + - * / ( )"}
     try:
-        value = eval(expression, {"__builtins__": {}}, {})
+        tree = ast.parse(expression, mode="eval")
+        value = _safe_eval(tree)
         if not isinstance(value, (int, float)) or not math.isfinite(value):
             return {"ok": False, "error": "计算结果不是有效数字"}
         return {"ok": True, "output": str(value)}
+    except ZeroDivisionError:
+        return {"ok": False, "error": "除数不能为 0"}
     except Exception:
         return {"ok": False, "error": "表达式无法计算，请检查括号和运算符"}
 
@@ -65,6 +99,21 @@ def fetch_page_text(url: str) -> ToolResult:
     except Exception as e:
         return {"ok": False, "error": str(e)}
 
+# 工具 4：统计单词数。Agent 常需要"这个段落有多少个单词"才能做下一步判断。
+def count_words(text: str) -> ToolResult:
+    # 返回总字符数（不计空格）
+    totalCount = len(re.sub(r"\s+", "", text))
+    # 统计中文字符数
+    wordCount = len(re.findall(r'[\u4e00-\u9fff]', text))
+    # 统计英文单词数
+    englishCount = len(re.findall(r"[A-Za-z]+", text))
+    return {"ok": True, "output": {
+        "wordCount": wordCount,
+        "englishCount": englishCount,
+        "totalCount": totalCount,
+    }}
+
+
 # 统一入口：名字 -> 执行。Agent 层只认这个表，新增工具只改这里 + tools schema。
 def execute_tool(name: str, args: dict[str, object]) -> ToolResult:
     match name:
@@ -74,5 +123,7 @@ def execute_tool(name: str, args: dict[str, object]) -> ToolResult:
             return current_time(str(args.get("timezone", "Asia/Shanghai")))
         case "fetchPageText":
             return fetch_page_text(str(args.get("url", "")))
+        case "countWords":
+            return count_words(str(args.get("text", "")))
         case _:
             return {"ok": False, "error": f"未知工具：{name}"}
