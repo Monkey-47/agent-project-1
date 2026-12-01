@@ -10,7 +10,7 @@ from urllib.error import URLError, HTTPError
 
 class ToolResultOk(TypedDict):
     ok: True
-    output: str
+    output: str | dict
 
 
 class ToolResultErr(TypedDict):
@@ -36,7 +36,7 @@ def _safe_eval(node: ast.AST) -> int | float:
     """递归求值一个 AST 节点，只接受数字、二元四则运算和括号分组。"""
     if isinstance(node, ast.Expression):
         return _safe_eval(node.body)
-    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+    if isinstance(node, ast.Constant) and type(node.value) in (int, float):
         return node.value
     if isinstance(node, ast.BinOp):
         op = _ALLOWED_OPS.get(type(node.op))
@@ -107,11 +107,14 @@ def count_words(text: str) -> ToolResult:
     wordCount = len(re.findall(r'[\u4e00-\u9fff]', text))
     # 统计英文单词数
     englishCount = len(re.findall(r"[A-Za-z]+", text))
-    return {"ok": True, "output": {
-        "wordCount": wordCount,
-        "englishCount": englishCount,
-        "totalCount": totalCount,
-    }}
+    return {
+        "ok": True, 
+        "output": {
+            "wordCount": wordCount,
+            "englishCount": englishCount,
+            "totalCount": totalCount,
+        }
+    }
 
 
 # 统一入口：名字 -> 执行。Agent 层只认这个表，新增工具只改这里 + tools schema。
