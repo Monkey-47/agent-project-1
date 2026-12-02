@@ -3,18 +3,18 @@ import math
 import operator
 import re
 from datetime import datetime
-from typing import TypedDict
+from typing import Literal, TypedDict
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
-from urllib.error import URLError, HTTPError
 
 
 class ToolResultOk(TypedDict):
-    ok: True
+    ok: Literal[True]
     output: str | dict
 
 
 class ToolResultErr(TypedDict):
-    ok: False
+    ok: Literal[False]
     error: str
 
 
@@ -37,6 +37,7 @@ def _safe_eval(node: ast.AST) -> int | float:
     if isinstance(node, ast.Expression):
         return _safe_eval(node.body)
     if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+        assert isinstance(node.value, (int, float))
         return node.value
     if isinstance(node, ast.BinOp):
         op = _ALLOWED_OPS.get(type(node.op))
@@ -70,9 +71,10 @@ def calculate(expression: str) -> ToolResult:
 
 
 # 工具 2：当前时间。Agent 常需要"现在是几点"才能做下一步判断。
-def current_time(timezone: str = "Asia/Shanghai") -> ToolResult:
+def get_current_time(timezone: str = "Asia/Shanghai") -> ToolResult:
     try:
         import zoneinfo
+
         tz = zoneinfo.ZoneInfo(timezone)
         now = datetime.now(tz)
         return {"ok": True, "output": now.strftime("%Y年%m月%d日 %H:%M:%S")}
@@ -102,6 +104,7 @@ def fetch_page_text(url: str) -> ToolResult:
     except Exception as e:
         return {"ok": False, "error": str(e)}
 
+
 # 工具 4：统计文本。Agent 常需要"这个段落有多少字"才能做下一步判断。
 def count_words(text: str) -> ToolResult:
     # 总字符数（不计空白）
@@ -126,7 +129,7 @@ def execute_tool(name: str, args: dict[str, object]) -> ToolResult:
         case "calculate":
             return calculate(str(args.get("expression", "")))
         case "getCurrentTime":
-            return current_time(str(args.get("timezone", "Asia/Shanghai")))
+            return get_current_time(str(args.get("timezone", "Asia/Shanghai")))
         case "fetchPageText":
             return fetch_page_text(str(args.get("url", "")))
         case "countWords":
