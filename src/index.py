@@ -1,20 +1,13 @@
-import os
 from pathlib import Path
-
+from dotenv import load_dotenv
 from agent import ChatMessage, StatusEvent, run_agent
 
 
 def load_env() -> None:
     """读取项目根目录下的 .env，已存在的环境变量优先。"""
     env_path = Path(__file__).resolve().parent.parent / ".env"
-    if not env_path.exists():
-        return
-    for line in env_path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+    # override=False 表示已存在的环境变量优先，和你现在的 setdefault 行为一致
+    load_dotenv(dotenv_path=env_path, override=False)
 
 
 def print_status(event: StatusEvent) -> None:

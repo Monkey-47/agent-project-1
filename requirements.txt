@@ -1,3 +1,6 @@
+# .env 文件加载
+python-dotenv>=1.0
+
 # Windows 上 zoneinfo 需要 IANA 时区数据库；Linux/macOS 自带可忽略
 tzdata>=2024.1
 
