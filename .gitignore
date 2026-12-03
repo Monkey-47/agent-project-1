@@ -7,6 +7,12 @@ __pycache__/
 *.py[cod]
 *.pyo
 
+# 虚拟环境
+.venv/
+
+# 生成结果（含向量，体积大且可复现）
+src/rag_res.txt
+
 # 类型检查缓存
 .pyright/
 .mypy_cache/
