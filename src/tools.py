@@ -2,9 +2,9 @@ import ast
 import json
 import math
 import operator
-from pathlib import Path
 import re
 from datetime import datetime
+from pathlib import Path
 from typing import Literal, TypedDict
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -130,10 +130,16 @@ def count_words(text: str) -> ToolResult:
 def search_chunks(text: str) -> ToolResult:
     """搜索代码块，返回匹配的代码块。"""
     embedding_text = call_embedding_model(text)
-    # 读取rag_res.txt文件
+    # 读取 rag_res.txt 索引文件
     index_path = Path(__file__).with_name("rag_res.txt")
+    if not index_path.exists():
+        return {
+            "ok": False,
+            "error": "索引文件 rag_res.txt 不存在，请先运行 python src/rag.py 生成",
+        }
     with index_path.open("r", encoding="utf-8") as f:
         function_chunks = json.load(f)
+
     # 计算每个代码块的余弦相似度
     similarities = [
         cosine_similarity(embedding_text, chunk["embedding"])
@@ -144,8 +150,13 @@ def search_chunks(text: str) -> ToolResult:
     ranked = sorted(
         zip(similarities, function_chunks), key=lambda p: p[0], reverse=True
     )
-    # 取前 5 个
-    top_chunks = [chunk for _, chunk in ranked[:5]]
+    # 取前 5 个，并去掉完整向量（1024 维 ≈ 68KB JSON，白白烧 token）
+    top_chunks = []
+    for sim, chunk in ranked[:5]:
+        slim = {k: v for k, v in chunk.items() if k != "embedding"}
+        slim["similarity"] = round(sim, 4)
+        top_chunks.append(slim)
+
     return {
         "ok": True,
         "output": {
