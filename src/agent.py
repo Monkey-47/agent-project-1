@@ -61,7 +61,9 @@ class AgentReply(TypedDict):
 SYSTEM_PROMPT = """你是一个能使用工具的助手。规则：
 1. 需要计算、查时间、查网页时，必须先调用工具，不要凭空编数字和事实。
 2. 工具返回失败时，先看错误原因，换个参数重试一次，不要直接放弃。
-3. 拿到工具结果后，再用中文给用户一个简洁结论，并说明数据来源。"""
+3. 拿到工具结果后，再用中文给用户一个简洁结论，并说明数据来源。
+4. 如果用户问题疑似请教代码实现相关问题，请调用 searchChunks 工具。
+"""
 
 # 工具列表
 TOOLS = [
@@ -125,6 +127,22 @@ TOOLS = [
                     "text": {
                         "type": "string",
                         "description": "要统计的文本, 例如：hello 世界！。",
+                    }
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "searchChunks",
+            "description": "要搜索本地数据或搜索代码时使用，返回匹配的文本切片",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "text": {
+                        "type": "string",
+                        "description": "例如：帮我看下库存还有多少。",
                     }
                 },
             },
@@ -271,3 +289,4 @@ def run_agent(
         "reply": "步骤已达上限（5轮），请把问题拆小一点再试。",
         "history": messages[1:],
     }
+

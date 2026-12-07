@@ -1,11 +1,15 @@
 import ast
+import json
 import math
 import operator
+from pathlib import Path
 import re
 from datetime import datetime
 from typing import Literal, TypedDict
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+
+from rag import call_embedding_model, cosine_similarity
 
 
 class ToolResultOk(TypedDict):
@@ -123,6 +127,30 @@ def count_words(text: str) -> ToolResult:
     }
 
 
+def search_chunks(text: str) -> ToolResult:
+    """搜索代码块，返回匹配的代码块。"""
+    embedding_text = call_embedding_model(text)
+    # 读取rag_res.txt文件
+    index_path = Path(__file__).with_name("rag_res.txt")
+    with index_path.open("r", encoding="utf-8") as f:
+        function_chunks = json.load(f)
+    # 计算每个代码块的余弦相似度
+    similarities = [
+        cosine_similarity(embedding_text, chunk["embedding"])
+        for chunk in function_chunks
+    ]
+    # 按相似度排序
+    sorted_chunks = sorted(zip(similarities, function_chunks), reverse=True)
+    # 取前 5 个
+    top_chunks = [chunk for _, chunk in sorted_chunks[:5]]
+    return {
+        "ok": True,
+        "output": {
+            "search_chunks": top_chunks,
+        },
+    }
+
+
 # 统一入口：名字 -> 执行。Agent 层只认这个表，新增工具只改这里 + tools schema。
 def execute_tool(name: str, args: dict[str, object]) -> ToolResult:
     match name:
@@ -134,5 +162,7 @@ def execute_tool(name: str, args: dict[str, object]) -> ToolResult:
             return fetch_page_text(str(args.get("url", "")))
         case "countWords":
             return count_words(str(args.get("text", "")))
+        case "searchChunks":
+            return search_chunks(str(args.get("text", "")))
         case _:
             return {"ok": False, "error": f"未知工具：{name}"}

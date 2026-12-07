@@ -1,5 +1,5 @@
 import ast
-import os
+import math
 from pathlib import Path
 from typing import TypedDict
 
@@ -51,12 +51,13 @@ def call_embedding_model(input_texts: str) -> list[float]:
     )
 
     resp = dashscope.TextEmbedding.call(
-        model="qwen3.7-text-embedding", 
-        input=input_texts
+        model="qwen3.7-text-embedding", input=input_texts
     )
     # resp.output 是 dict：{"embeddings": [{"embedding": [...], "text_index": 0}]}
     if resp.status_code != 200 or not resp.output or "embeddings" not in resp.output:
-        raise RuntimeError(f"嵌入模型调用失败：status={resp.status_code}, output={resp.output}")
+        raise RuntimeError(
+            f"嵌入模型调用失败：status={resp.status_code}, output={resp.output}"
+        )
     return list(resp.output["embeddings"][0]["embedding"])
 
 
@@ -88,10 +89,26 @@ def load_code_chunks(source_path: str | Path) -> list[CodeChunk]:
     return function_chunks
 
 
+def cosine_similarity(a: list[float], b: list[float]) -> float:
+    """计算两个向量的余弦相似度。"""
+    # 计算向量的点积
+    dot_product = sum(x * y for x, y in zip(a, b))
+    # 计算向量的模长
+    norm_a = math.sqrt(sum(x * x for x in a))
+    norm_b = math.sqrt(sum(y * y for y in b))
+
+    if norm_a == 0 or norm_b == 0:
+        return 0.0
+
+    return dot_product / (norm_a * norm_b)
+
+
 if __name__ == "__main__":
     import json
 
     chunks = load_code_chunks("src/tools.py")
     out_path = Path(__file__).with_name("rag_res.txt")
-    out_path.write_text(json.dumps(chunks, ensure_ascii=False, indent=2), encoding="utf-8")
+    out_path.write_text(
+        json.dumps(chunks, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     print(f"已保存 {len(chunks)} 个块到 {out_path}")
