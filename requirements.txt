@@ -4,5 +4,8 @@ python-dotenv>=1.0
 # Windows 上 zoneinfo 需要 IANA 时区数据库；Linux/macOS 自带可忽略
 tzdata>=2024.1
 
+# 嵌入模型 RAG 用（tools.py 顶层 from rag import ... 间接依赖）
+dashscope>=1.20
+
 # 类型检查（可选，开发时用）
 # pyright>=1.1
