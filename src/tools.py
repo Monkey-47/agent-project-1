@@ -139,10 +139,13 @@ def search_chunks(text: str) -> ToolResult:
         cosine_similarity(embedding_text, chunk["embedding"])
         for chunk in function_chunks
     ]
-    # 按相似度排序
-    sorted_chunks = sorted(zip(similarities, function_chunks), reverse=True)
+    # 按相似度排序 —— 必须用 key=lambda p: p[0]，
+    # 否则两个相似度相等时 Python 会比较后面的 dict，直接 TypeError
+    ranked = sorted(
+        zip(similarities, function_chunks), key=lambda p: p[0], reverse=True
+    )
     # 取前 5 个
-    top_chunks = [chunk for _, chunk in sorted_chunks[:5]]
+    top_chunks = [chunk for _, chunk in ranked[:5]]
     return {
         "ok": True,
         "output": {
